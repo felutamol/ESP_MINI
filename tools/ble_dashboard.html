@@ -1,0 +1,1228 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MiniDesk-C3 BLE Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #181b22;
+      --surface-alt: #20242e;
+      --border: #2a2f3a;
+      --text: #eaecef;
+      --muted: #9aa3b2;
+      --accent: #7ac7b8;
+      --accent-hover: #8fd2c5;
+      --accent-ink: #0b1412;
+      --danger: #d9534f;
+      --danger-hover: #e26662;
+      --warn: #e0b36a;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --font: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    button, input, textarea, select {
+      font: inherit;
+      color: inherit;
+    }
+
+    button:not(:disabled),
+    select:not(:disabled),
+    label[for],
+    input[type="file"]:not(:disabled),
+    input[type="range"]:not(:disabled) {
+      cursor: pointer;
+    }
+
+    button:disabled,
+    input:disabled,
+    textarea:disabled,
+    select:disabled {
+      cursor: not-allowed;
+      opacity: 0.48;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 17, 21, 0.94);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+    }
+
+    .topbar-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .status-dot.connected { background: var(--accent); }
+    .status-dot.busy { background: var(--warn); }
+    .status-dot.error { background: var(--danger); }
+
+    h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+
+    .conn-meta {
+      font-size: 12px;
+      color: var(--muted);
+      display: block;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .metric-chip {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      white-space: nowrap;
+    }
+
+    /* Buttons */
+    .btn {
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #282d39;
+      border-color: #3a4150;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-danger {
+      background: transparent;
+      border-color: var(--danger);
+      color: #f08a86;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff;
+    }
+
+    /* Main Layout */
+    .shell {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    /* Mobile Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 4px;
+    }
+
+    .tab-btn {
+      min-height: 44px;
+      border: 0;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 14px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .tab-btn[aria-selected="true"] {
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .hint {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* Progress Banner */
+    .progress-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      display: none;
+    }
+
+    .progress-wrap.active {
+      display: block;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+
+    .progress-meta .mono {
+      font-family: var(--mono);
+      color: var(--accent);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--bg);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.12s linear;
+    }
+
+    /* Slot Grid */
+    .slot-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .slot-btn {
+      min-height: 44px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    .slot-btn[aria-pressed="true"] {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(122, 199, 184, 0.08);
+    }
+
+    /* Photo Editor */
+    .photo-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    .preview-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 16px;
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+    }
+
+    #previewCanvas {
+      width: 192px;
+      height: 240px;
+      border-radius: 6px;
+      background: #0b0d11;
+      border: 1px solid var(--border);
+      touch-action: none;
+    }
+
+    .preview-info {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    .field label span {
+      font-family: var(--mono);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    input[type="text"],
+    textarea,
+    select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 112px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      min-height: 32px;
+    }
+
+    .file-input {
+      width: 100%;
+      padding: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-row .btn-primary {
+      flex: 1 1 160px;
+    }
+
+    /* Card Slot Tabs */
+    .card-slot-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    /* Log Console */
+    .log-box {
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.55;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      height: 260px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--muted);
+    }
+
+    .log-line.ok { color: var(--accent); }
+    .log-line.err { color: #f08a86; }
+    .log-line.warn { color: var(--warn); }
+
+    .log-empty {
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    .warn-banner {
+      display: none;
+      background: rgba(217, 83, 79, 0.12);
+      border: 1px solid var(--danger);
+      color: #f4a4a1;
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      font-size: 13px;
+    }
+
+    .warn-banner.show { display: block; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%) translateY(16px);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 40;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Tab Visibility */
+    [data-pane] { display: none; }
+    [data-pane].active { display: block; }
+
+    /* Desktop Layout */
+    @media (min-width: 820px) {
+      .shell {
+        grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.85fr);
+        align-items: start;
+        padding: 20px 16px 32px;
+      }
+
+      .tabs {
+        grid-column: 1 / -1;
+        max-width: 340px;
+      }
+
+      .tabs .tab-log {
+        display: none;
+      }
+
+      .tabs {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .progress-wrap {
+        grid-column: 1 / -1;
+      }
+
+      .warn-banner {
+        grid-column: 1 / -1;
+      }
+
+      .photo-layout {
+        grid-template-columns: 228px 1fr;
+        align-items: start;
+      }
+
+      [data-pane="log"] {
+        display: block;
+        position: sticky;
+        top: 84px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span id="statusDot" class="status-dot" aria-hidden="true"></span>
+        <div>
+          <h1>MiniDesk-C3</h1>
+          <span id="connLabel" class="conn-meta">Belum terhubung</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <span id="batChip" class="metric-chip" aria-live="polite">Baterai: -</span>
+        <span id="heapChip" class="metric-chip" aria-live="polite">Heap: -</span>
+        <button id="connectBtn" type="button" class="btn btn-primary">Hubungkan BLE</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div id="bleWarning" class="warn-banner" role="alert">
+      Browser ini belum mendukung Web Bluetooth. Buka halaman ini di Google Chrome Android atau Chrome Desktop.
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Menu MiniDesk-C3">
+      <button type="button" class="tab-btn" role="tab" id="tabPhoto" aria-selected="true" aria-controls="panePhoto" data-tab="photo">Foto</button>
+      <button type="button" class="tab-btn" role="tab" id="tabCard" aria-selected="false" aria-controls="paneCard" data-tab="card">Kartu</button>
+      <button type="button" class="tab-btn tab-log" role="tab" id="tabLog" aria-selected="false" aria-controls="paneLog" data-tab="log">Log</button>
+    </nav>
+
+    <section id="progressWrap" class="progress-wrap" aria-live="polite">
+      <div class="progress-meta">
+        <span id="progressText">Menyiapkan transfer...</span>
+        <span id="progressPct" class="mono">0%</span>
+      </div>
+      <div class="progress-track">
+        <div id="progressFill" class="progress-fill"></div>
+      </div>
+    </section>
+
+    <!-- Panel Foto -->
+    <section id="panePhoto" class="panel active" role="tabpanel" aria-labelledby="tabPhoto" data-pane="photo">
+      <div class="panel-head">
+        <h2>Foto Mode 2 (128x160)</h2>
+        <p class="hint">Maksimal 24 KB per JPG</p>
+      </div>
+
+      <div class="slot-row" role="group" aria-label="Pilih slot foto">
+        <button type="button" class="slot-btn" data-pslot="0" aria-pressed="true">Slot 0</button>
+        <button type="button" class="slot-btn" data-pslot="1" aria-pressed="false">Slot 1</button>
+        <button type="button" class="slot-btn" data-pslot="2" aria-pressed="false">Slot 2</button>
+        <button type="button" class="slot-btn" data-pslot="3" aria-pressed="false">Slot 3</button>
+        <button type="button" class="slot-btn" data-pslot="4" aria-pressed="false">Slot 4</button>
+      </div>
+
+      <div class="photo-layout">
+        <div class="preview-box">
+          <canvas id="previewCanvas" width="128" height="160" aria-label="Pratinjau crop foto 128 kali 160"></canvas>
+          <div id="jpgInfo" class="preview-info">Belum ada gambar</div>
+        </div>
+
+        <div>
+          <div class="field">
+            <label for="photoFile">Pilih file gambar</label>
+            <input id="photoFile" type="file" accept="image/*" class="file-input">
+          </div>
+
+          <div class="field">
+            <label for="zoomRange">Zoom <span id="zoomVal">1.00x</span></label>
+            <input id="zoomRange" type="range" min="1" max="3" step="0.05" value="1">
+          </div>
+
+          <div class="field">
+            <label for="qualRange">Kualitas JPG <span id="qualVal">0.72</span></label>
+            <input id="qualRange" type="range" min="0.2" max="0.92" step="0.02" value="0.72">
+          </div>
+
+          <p class="hint" style="margin-bottom: 14px;">Geser gambar langsung pada kotak pratinjau untuk mengatur posisi crop.</p>
+
+          <div class="btn-row">
+            <button id="uploadPhotoBtn" type="button" class="btn btn-primary" disabled>Kirim ke Slot 0</button>
+            <button id="deletePhotoBtn" type="button" class="btn btn-danger" disabled>Hapus Slot</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel Kartu -->
+    <section id="paneCard" class="panel" role="tabpanel" aria-labelledby="tabCard" data-pane="card">
+      <div class="panel-head">
+        <h2>Kartu Mode 3</h2>
+        <p class="hint">Maksimal 1500 byte JSON</p>
+      </div>
+
+      <div class="card-slot-row" role="group" aria-label="Pilih jenis kartu">
+        <button type="button" class="slot-btn" data-cslot="0" aria-pressed="true">0: Party</button>
+        <button type="button" class="slot-btn" data-cslot="1" aria-pressed="false">1: Quote</button>
+        <button type="button" class="slot-btn" data-cslot="2" aria-pressed="false">2: Letter</button>
+      </div>
+
+      <div class="field">
+        <label for="cardTitle">Judul <span id="titleCount">0 kar</span></label>
+        <input id="cardTitle" type="text" maxlength="40" placeholder="Contoh: Happy Bday!">
+      </div>
+
+      <div class="field">
+        <label for="cardBody">Isi pesan <span id="jsonBytes">0 B</span></label>
+        <textarea id="cardBody" maxlength="1000" placeholder="Tulis pesan singkat atau surat (gunakan Enter untuk baris baru)..."></textarea>
+      </div>
+
+      <div class="field">
+        <label for="cardFrom">Dari (opsional)</label>
+        <input id="cardFrom" type="text" maxlength="24" placeholder="Contoh: F">
+      </div>
+
+      <div class="btn-row">
+        <button id="sendCardBtn" type="button" class="btn btn-primary" disabled>Simpan Kartu</button>
+        <button id="resetCardsBtn" type="button" class="btn btn-danger" disabled>Reset Semua</button>
+      </div>
+    </section>
+
+    <!-- Panel Log & Kontrol Sesi -->
+    <aside id="paneLog" class="panel" role="tabpanel" aria-labelledby="tabLog" data-pane="log">
+      <div class="panel-head">
+        <h2>Log BLE</h2>
+        <button id="clearLogBtn" type="button" class="btn" style="min-height: 36px; padding: 0 12px; font-size: 12px;">Bersihkan</button>
+      </div>
+
+      <div id="logBox" class="log-box" aria-live="polite">
+        <div class="log-empty">Belum ada aktivitas. Aktifkan BLE di MiniDesk-C3 (tahan tombol), lalu tekan Hubungkan BLE.</div>
+      </div>
+
+      <div class="btn-row" style="margin-top: 12px;">
+        <button id="doneBtn" type="button" class="btn" disabled style="flex: 1;">Kirim DONE</button>
+        <button id="abortBtn" type="button" class="btn btn-danger" disabled style="flex: 1;">Batal Transfer</button>
+      </div>
+      <p class="hint" style="margin-top: 10px;">Mode manual aktif: BLE tetap menyala di perangkat sampai tombol fisik ditahan kembali.</p>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const SVC_UUID    = "7a100001-b5a3-f393-e0a9-e50e24dcca9e";
+      const CMD_UUID    = "7a100002-b5a3-f393-e0a9-e50e24dcca9e";
+      const PHOTO_UUID  = "7a100003-b5a3-f393-e0a9-e50e24dcca9e";
+      const CARD_UUID   = "7a100004-b5a3-f393-e0a9-e50e24dcca9e";
+      const STATUS_UUID = "7a100005-b5a3-f393-e0a9-e50e24dcca9e";
+      const MAX_JPG_BYTES = 24576;
+      const MAX_CARD_JSON = 1500;
+      const CHUNK_SIZE = 180;
+
+      const DEFAULT_CARDS = [
+        { t: "Happy Bday!", b: "Semoga sehat selalu & makin sukses ya", f: "F" },
+        { t: "Untuk Kamu", b: "Tetap semangat ya hari ini!", f: "" },
+        { t: "Untuk Kamu", b: "Terima kasih sudah selalu menemani hari-hari baik maupun sulit. Semoga semua hal baik selalu menyertaimu.", f: "F" }
+      ];
+
+      const $ = (id) => document.getElementById(id);
+      const statusDot = $("statusDot");
+      const connLabel = $("connLabel");
+      const batChip = $("batChip");
+      const heapChip = $("heapChip");
+      const connectBtn = $("connectBtn");
+      const bleWarning = $("bleWarning");
+      const progressWrap = $("progressWrap");
+      const progressText = $("progressText");
+      const progressPct = $("progressPct");
+      const progressFill = $("progressFill");
+      const logBox = $("logBox");
+      const toastEl = $("toast");
+
+      const previewCanvas = $("previewCanvas");
+      const ctx = previewCanvas.getContext("2d");
+      const photoFile = $("photoFile");
+      const zoomRange = $("zoomRange");
+      const zoomVal = $("zoomVal");
+      const qualRange = $("qualRange");
+      const qualVal = $("qualVal");
+      const jpgInfo = $("jpgInfo");
+      const uploadPhotoBtn = $("uploadPhotoBtn");
+      const deletePhotoBtn = $("deletePhotoBtn");
+
+      const cardTitle = $("cardTitle");
+      const cardBody = $("cardBody");
+      const cardFrom = $("cardFrom");
+      const titleCount = $("titleCount");
+      const jsonBytes = $("jsonBytes");
+      const sendCardBtn = $("sendCardBtn");
+      const resetCardsBtn = $("resetCardsBtn");
+
+      const clearLogBtn = $("clearLogBtn");
+      const doneBtn = $("doneBtn");
+      const abortBtn = $("abortBtn");
+
+      let device = null;
+      let cCmd = null, cPhoto = null, cCard = null, cStatus = null;
+      let connected = false;
+      let busy = false;
+      let waitResolve = null;
+      let waitReject = null;
+      let waitTimer = null;
+      let toastTimer = null;
+
+      let activePhotoSlot = 0;
+      let activeCardSlot = 0;
+      let cardDrafts = DEFAULT_CARDS.map((c) => ({ ...c }));
+
+      let loadedImg = null;
+      let offX = 0, offY = 0;
+      let dragging = false, startX = 0, startY = 0;
+      let lastJpgBytes = null;
+
+      const enc = new TextEncoder();
+      const dec = new TextDecoder();
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+      }
+
+      function addLog(msg, cls = "") {
+        const empty = logBox.querySelector(".log-empty");
+        if (empty) empty.remove();
+        const t = new Date();
+        const ts = [t.getHours(), t.getMinutes(), t.getSeconds()].map((n) => String(n).padStart(2, "0")).join(".");
+        const row = document.createElement("div");
+        row.className = "log-line" + (cls ? " " + cls : "");
+        row.textContent = `[${ts}] ${msg}`;
+        logBox.appendChild(row);
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+
+      function setProgress(show, label = "", pct = 0) {
+        progressWrap.classList.toggle("active", show);
+        if (!show) return;
+        progressText.textContent = label;
+        const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+        progressPct.textContent = clamped + "%";
+        progressFill.style.width = clamped + "%";
+      }
+
+      function syncButtons() {
+        connectBtn.textContent = connected ? "Putuskan" : "Hubungkan BLE";
+        connectBtn.classList.toggle("btn-primary", !connected);
+        connectBtn.disabled = busy && !connected;
+
+        statusDot.className = "status-dot" + (busy ? " busy" : connected ? " connected" : "");
+        if (busy) connLabel.textContent = "Sedang transfer...";
+        else if (connected) connLabel.textContent = device ? device.name || "Terhubung" : "Terhubung";
+        else connLabel.textContent = "Belum terhubung";
+
+        uploadPhotoBtn.textContent = `Kirim ke Slot ${activePhotoSlot}`;
+        uploadPhotoBtn.disabled = !connected || busy || !lastJpgBytes || lastJpgBytes.length > MAX_JPG_BYTES;
+        deletePhotoBtn.disabled = !connected || busy;
+
+        sendCardBtn.disabled = !connected || busy || getCardJsonBytes().length > MAX_CARD_JSON;
+        resetCardsBtn.disabled = !connected || busy;
+
+        doneBtn.disabled = !connected || busy;
+        abortBtn.disabled = !connected;
+      }
+
+      function clearPendingWait(err) {
+        if (waitTimer) {
+          clearTimeout(waitTimer);
+          waitTimer = null;
+        }
+        if (err && waitReject) {
+          const rej = waitReject;
+          waitResolve = null;
+          waitReject = null;
+          rej(err);
+        } else {
+          waitResolve = null;
+          waitReject = null;
+        }
+      }
+
+      function waitAck(expectedPrefix, timeoutMs = 6000) {
+        clearPendingWait();
+        return new Promise((resolve, reject) => {
+          waitResolve = (ev) => {
+            if (ev === expectedPrefix || ev.startsWith(expectedPrefix)) {
+              clearPendingWait();
+              resolve(ev);
+            } else if (ev.startsWith("err_")) {
+              clearPendingWait();
+              reject(new Error(`Perangkat membalas: ${ev}`));
+            }
+          };
+          waitReject = reject;
+          waitTimer = setTimeout(() => {
+            clearPendingWait(new Error(`Timeout menunggu ${expectedPrefix}`));
+          }, timeoutMs);
+        });
+      }
+
+      function onStatusNotify(e) {
+        const raw = dec.decode(e.target.value);
+        try {
+          const data = JSON.parse(raw);
+          if (typeof data.pct === "number") {
+            batChip.textContent = data.pct < 0 ? "Baterai: USB" : `Baterai: ${data.pct}%`;
+          }
+          if (typeof data.h === "number") {
+            heapChip.textContent = `Heap: ${Math.round(data.h / 1024)} KB`;
+          }
+          if (data.ev) {
+            addLog(`ACK: ${data.ev}`, data.ev.startsWith("err_") ? "err" : "ok");
+            if (waitResolve) waitResolve(data.ev);
+          }
+        } catch {
+          addLog(`Notif: ${raw}`);
+        }
+      }
+
+      function onDisconnected() {
+        connected = false;
+        busy = false;
+        cCmd = cPhoto = cCard = cStatus = null;
+        clearPendingWait(new Error("Koneksi BLE terputus"));
+        setProgress(false);
+        addLog("Koneksi BLE terputus.", "warn");
+        syncButtons();
+      }
+
+      async function toggleConnect() {
+        if (connected && device) {
+          device.gatt.disconnect();
+          return;
+        }
+        if (!navigator.bluetooth) {
+          bleWarning.classList.add("show");
+          return;
+        }
+        try {
+          addLog("Mencari MiniDesk-C3...");
+          device = await navigator.bluetooth.requestDevice({
+            filters: [{ services: [SVC_UUID] }]
+          });
+          device.addEventListener("gattserverdisconnected", onDisconnected);
+          const server = await device.gatt.connect();
+          const svc = await server.getPrimaryService(SVC_UUID);
+          cCmd = await svc.getCharacteristic(CMD_UUID);
+          cPhoto = await svc.getCharacteristic(PHOTO_UUID);
+          cCard = await svc.getCharacteristic(CARD_UUID);
+          cStatus = await svc.getCharacteristic(STATUS_UUID);
+          await cStatus.startNotifications();
+          cStatus.addEventListener("characteristicvaluechanged", onStatusNotify);
+
+          connected = true;
+          addLog(`Terhubung ke ${device.name || "MiniDesk-C3"}.`, "ok");
+          showToast("Terhubung ke MiniDesk-C3");
+          syncButtons();
+        } catch (err) {
+          addLog(`Gagal connect: ${err.message}`, "err");
+          statusDot.className = "status-dot error";
+        }
+      }
+
+      async function writeCmd(str) {
+        const data = enc.encode(str);
+        if (cCmd.writeValueWithoutResponse) await cCmd.writeValueWithoutResponse(data);
+        else await cCmd.writeValue(data);
+      }
+
+      async function sendChunks(ch, bytes, label) {
+        const total = bytes.length;
+        for (let i = 0; i < total; i += CHUNK_SIZE) {
+          const slice = bytes.subarray(i, Math.min(i + CHUNK_SIZE, total));
+          if (ch.writeValueWithoutResponse) await ch.writeValueWithoutResponse(slice);
+          else await ch.writeValue(slice);
+          setProgress(true, label, ((i + slice.length) / total) * 100);
+          await new Promise((r) => setTimeout(r, 14));
+        }
+      }
+
+      /* Photo Crop & Render */
+      function drawPlaceholder() {
+        ctx.fillStyle = "#0b0d11";
+        ctx.fillRect(0, 0, 128, 160);
+        ctx.strokeStyle = "#2a2f3a";
+        ctx.strokeRect(4, 4, 120, 152);
+        ctx.fillStyle = "#9aa3b2";
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("128 x 160", 64, 78);
+        ctx.fillText("Pilih gambar", 64, 96);
+      }
+
+      function renderCrop() {
+        if (!loadedImg) {
+          drawPlaceholder();
+          return;
+        }
+        const zoom = parseFloat(zoomRange.value);
+        const baseScale = Math.max(128 / loadedImg.width, 160 / loadedImg.height);
+        const scale = baseScale * zoom;
+        const dw = loadedImg.width * scale;
+        const dh = loadedImg.height * scale;
+
+        const maxOx = Math.max(0, (dw - 128) / 2);
+        const maxOy = Math.max(0, (dh - 160) / 2);
+        offX = Math.max(-maxOx, Math.min(maxOx, offX));
+        offY = Math.max(-maxOy, Math.min(maxOy, offY));
+
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, 128, 160);
+        ctx.drawImage(loadedImg, (128 - dw) / 2 + offX, (160 - dh) / 2 + offY, dw, dh);
+        encodeJpg();
+      }
+
+      function encodeJpg() {
+        const q = parseFloat(qualRange.value);
+        const dataUrl = previewCanvas.toDataURL("image/jpeg", q);
+        const bin = atob(dataUrl.split(",")[1]);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        lastJpgBytes = bytes;
+        const ok = bytes.length <= MAX_JPG_BYTES;
+        jpgInfo.textContent = `${(bytes.length / 1024).toFixed(1)} KB / 24 KB` + (ok ? "" : " (terlalu besar)");
+        jpgInfo.style.color = ok ? "var(--accent)" : "#f08a86";
+        syncButtons();
+      }
+
+      photoFile.addEventListener("change", () => {
+        const file = photoFile.files && photoFile.files[0];
+        if (!file) return;
+        const img = new Image();
+        img.onload = () => {
+          loadedImg = img;
+          offX = 0;
+          offY = 0;
+          zoomRange.value = "1";
+          zoomVal.textContent = "1.00x";
+          renderCrop();
+          addLog(`Gambar dimuat: ${file.name} (${img.width}x${img.height})`);
+        };
+        img.onerror = () => {
+          addLog("Gagal membaca file gambar.", "err");
+          showToast("File gambar tidak valid");
+        };
+        img.src = URL.createObjectURL(file);
+      });
+
+      zoomRange.addEventListener("input", () => {
+        zoomVal.textContent = parseFloat(zoomRange.value).toFixed(2) + "x";
+        renderCrop();
+      });
+
+      qualRange.addEventListener("input", () => {
+        qualVal.textContent = parseFloat(qualRange.value).toFixed(2);
+        if (loadedImg) encodeJpg();
+      });
+
+      previewCanvas.addEventListener("pointerdown", (e) => {
+        if (!loadedImg) return;
+        dragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        previewCanvas.setPointerCapture(e.pointerId);
+      });
+
+      previewCanvas.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const scale = 128 / previewCanvas.clientWidth;
+        offX += (e.clientX - startX) * scale;
+        offY += (e.clientY - startY) * scale;
+        startX = e.clientX;
+        startY = e.clientY;
+        renderCrop();
+      });
+
+      previewCanvas.addEventListener("pointerup", () => { dragging = false; });
+      previewCanvas.addEventListener("pointercancel", () => { dragging = false; });
+
+      /* Slot Buttons */
+      document.querySelectorAll("[data-pslot]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activePhotoSlot = Number(btn.dataset.pslot);
+          document.querySelectorAll("[data-pslot]").forEach((b) => {
+            b.setAttribute("aria-pressed", String(b === btn));
+          });
+          syncButtons();
+        });
+      });
+
+      function saveCurrentCardDraft() {
+        cardDrafts[activeCardSlot] = {
+          t: cardTitle.value,
+          b: cardBody.value,
+          f: cardFrom.value
+        };
+      }
+
+      function getCardJsonBytes() {
+        const payload = {
+          s: activeCardSlot,
+          t: cardTitle.value.trim(),
+          b: cardBody.value.replace(/\r/g, ""),
+          f: cardFrom.value.trim()
+        };
+        return enc.encode(JSON.stringify(payload));
+      }
+
+      function updateCardCounters() {
+        titleCount.textContent = `${cardTitle.value.length} kar`;
+        const sz = getCardJsonBytes().length;
+        jsonBytes.textContent = `${sz} / ${MAX_CARD_JSON} B`;
+        jsonBytes.style.color = sz <= MAX_CARD_JSON ? "var(--muted)" : "#f08a86";
+        syncButtons();
+      }
+
+      function loadCardDraft(idx) {
+        activeCardSlot = idx;
+        const d = cardDrafts[idx];
+        cardTitle.value = d.t;
+        cardBody.value = d.b;
+        cardFrom.value = d.f;
+        document.querySelectorAll("[data-cslot]").forEach((b) => {
+          b.setAttribute("aria-pressed", String(Number(b.dataset.cslot) === idx));
+        });
+        updateCardCounters();
+      }
+
+      document.querySelectorAll("[data-cslot]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          saveCurrentCardDraft();
+          loadCardDraft(Number(btn.dataset.cslot));
+        });
+      });
+
+      [cardTitle, cardBody, cardFrom].forEach((el) => {
+        el.addEventListener("input", () => {
+          saveCurrentCardDraft();
+          updateCardCounters();
+        });
+      });
+
+      /* Tabs */
+      document.querySelectorAll("[data-tab]").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          const target = tab.dataset.tab;
+          document.querySelectorAll("[data-tab]").forEach((t) => {
+            t.setAttribute("aria-selected", String(t === tab));
+          });
+          document.querySelectorAll("[data-pane]").forEach((p) => {
+            p.classList.toggle("active", p.dataset.pane === target);
+          });
+        });
+      });
+
+      /* BLE Actions */
+      connectBtn.addEventListener("click", toggleConnect);
+
+      uploadPhotoBtn.addEventListener("click", async () => {
+        if (!connected || busy || !lastJpgBytes) return;
+        busy = true;
+        syncButtons();
+        try {
+          addLog(`Mengirim foto ke slot ${activePhotoSlot} (${lastJpgBytes.length} B)...`);
+          const pReady = waitAck("ready");
+          await writeCmd(`BEGIN:${activePhotoSlot}:${lastJpgBytes.length}`);
+          await pReady;
+
+          await sendChunks(cPhoto, lastJpgBytes, `Mengirim foto slot ${activePhotoSlot}...`);
+
+          const pSaved = waitAck("saved:");
+          await writeCmd("END");
+          await pSaved;
+          showToast(`Foto slot ${activePhotoSlot} tersimpan`);
+        } catch (err) {
+          addLog(`Upload foto gagal: ${err.message}`, "err");
+          showToast("Gagal mengirim foto");
+        } finally {
+          busy = false;
+          setProgress(false);
+          syncButtons();
+        }
+      });
+
+      deletePhotoBtn.addEventListener("click", async () => {
+        if (!connected || busy) return;
+        busy = true;
+        syncButtons();
+        try {
+          const pDel = waitAck("del:");
+          await writeCmd(`DEL_PHOTO:${activePhotoSlot}`);
+          await pDel;
+          showToast(`Slot ${activePhotoSlot} dihapus`);
+        } catch (err) {
+          addLog(`Hapus foto gagal: ${err.message}`, "err");
+        } finally {
+          busy = false;
+          syncButtons();
+        }
+      });
+
+      sendCardBtn.addEventListener("click", async () => {
+        if (!connected || busy) return;
+        const bytes = getCardJsonBytes();
+        if (bytes.length > MAX_CARD_JSON) {
+          showToast("Ukuran JSON kartu melebihi batas");
+          return;
+        }
+        busy = true;
+        syncButtons();
+        try {
+          addLog(`Mengirim kartu slot ${activeCardSlot} (${bytes.length} B)...`);
+          const pReady = waitAck("cready");
+          await writeCmd(`CBEGIN:${bytes.length}`);
+          await pReady;
+
+          await sendChunks(cCard, bytes, `Mengirim kartu slot ${activeCardSlot}...`);
+
+          const pOk = waitAck("card_ok:");
+          await writeCmd("CEND");
+          await pOk;
+          showToast(`Kartu slot ${activeCardSlot} diperbarui`);
+        } catch (err) {
+          addLog(`Kirim kartu gagal: ${err.message}`, "err");
+          showToast("Gagal menyimpan kartu");
+        } finally {
+          busy = false;
+          setProgress(false);
+          syncButtons();
+        }
+      });
+
+      resetCardsBtn.addEventListener("click", async () => {
+        if (!connected || busy) return;
+        busy = true;
+        syncButtons();
+        try {
+          const pRst = waitAck("cards_rst");
+          await writeCmd("RST_CARDS");
+          await pRst;
+          cardDrafts = DEFAULT_CARDS.map((c) => ({ ...c }));
+          loadCardDraft(activeCardSlot);
+          showToast("Semua kartu direset ke default");
+        } catch (err) {
+          addLog(`Reset kartu gagal: ${err.message}`, "err");
+        } finally {
+          busy = false;
+          syncButtons();
+        }
+      });
+
+      doneBtn.addEventListener("click", async () => {
+        if (!connected || busy) return;
+        try {
+          await writeCmd("DONE");
+          showToast("DONE terkirim");
+        } catch (err) {
+          addLog(`DONE gagal: ${err.message}`, "err");
+        }
+      });
+
+      abortBtn.addEventListener("click", async () => {
+        if (!connected) return;
+        try {
+          clearPendingWait(new Error("Dibatalkan pengguna"));
+          await writeCmd("ABORT");
+          busy = false;
+          setProgress(false);
+          syncButtons();
+          showToast("Transfer dibatalkan");
+        } catch (err) {
+          addLog(`ABORT gagal: ${err.message}`, "err");
+        }
+      });
+
+      clearLogBtn.addEventListener("click", () => {
+        logBox.innerHTML = `<div class="log-empty">Log dibersihkan.</div>`;
+      });
+
+      if (!navigator.bluetooth) bleWarning.classList.add("show");
+      drawPlaceholder();
+      loadCardDraft(0);
+    })();
+  </script>
+</body>
+</html>
